@@ -437,6 +437,13 @@ class ImageCrud
     protected function _insert_table(string $file_name, ?string $relation_value = null): void
     {
         $insert = [$this->url_field => $file_name];
+
+        // A new photo has no title yet. Give it an empty one: title columns are often NOT NULL
+        // without a default, which MySQL in strict mode (Laravel's default) refuses to leave out.
+        if (! empty($this->title_field)) {
+            $insert[$this->title_field] = '';
+        }
+
         if (! empty($this->relation_field) && $relation_value !== null) {
             $insert[$this->relation_field] = $relation_value;
         }
@@ -454,21 +461,29 @@ class ImageCrud
             abort(404);
         }
 
-        $file_name = $this->safe_file_name($row->{$this->url_field});
-
-        if ($file_name !== '') {
-            foreach ([$file_name, $this->thumbnail_prefix.$file_name] as $name) {
-                if (is_file($this->image_dir().$name)) {
-                    unlink($this->image_dir().$name);
-                }
-            }
-        }
+        $this->remove_files($this->safe_file_name($row->{$this->url_field}));
 
         $this->scoped_query($relation_value)
             ->where($this->primary_key, '=', $id)
             ->delete();
 
         return new JsonResponse(['success' => true]);
+    }
+
+    /**
+     * Deletes an image and its thumbnail from the image folder.
+     */
+    protected function remove_files(string $file_name): void
+    {
+        if ($file_name === '') {
+            return;
+        }
+
+        foreach ([$file_name, $this->thumbnail_prefix.$file_name] as $name) {
+            if (is_file($this->image_dir().$name)) {
+                unlink($this->image_dir().$name);
+            }
+        }
     }
 
     /**
@@ -653,8 +668,16 @@ class ImageCrud
                 if ($response->getData()->success) {
                     $file_name = $response->getData()->file_name;
                     $this->_create_thumbnail($file_name, $this->thumbnail_prefix.$file_name);
-                    $this->_insert_table($file_name, $state->relation_value);
-                    $response = new JsonResponse(['success' => true]);
+
+                    try {
+                        $this->_insert_table($file_name, $state->relation_value);
+                        $response = new JsonResponse(['success' => true]);
+                    } catch (\Throwable $e) {
+                        // Without its row the image would stay on disk, never shown and never deleted.
+                        $this->remove_files($file_name);
+                        report($e);
+                        $response = $this->upload_error('The image could not be saved.');
+                    }
                 }
 
                 $this->respond($response);

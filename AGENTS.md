@@ -69,6 +69,7 @@ Compatibility:
 - `ImageMoo`: PHP 8 fixes — GD images are `GdImage` objects (the old `is_resource()` checks made every thumbnail/resize fail), removed `ereg_replace`/`dl()`/`log_message`, removed `imagedestroy()` (deprecated in PHP 8.5), integer casts for GD coordinates.
 - PHP view replaced by Blade views (`imagecrud::list`, `imagecrud::photos`); the uploader was being created twice (`window.onload` + ready) — fixed; JS handlers are delegated so they survive list reloads.
 - Removed helpers `base_url()`, `site_url()`, `form_open()`, `form_close()` in the `ImageCrud\Core` namespace (use Laravel's `asset()`/`url()`).
+- New photos get an empty title when a title field is set (NOT NULL title columns made uploads fail under MySQL strict mode); if the insert fails, the uploaded files are removed and the uploader gets a JSON error.
 
 Security fixes:
 - Removed `ImageUploadHandler` (old blueprint upload script): `_method=DELETE` let anyone delete any file in the upload folder, its `redirect` parameter was an open redirect, and it accepted raw PUT bodies and client-supplied names/sizes/types via `X-File-*` headers.
