@@ -69,7 +69,7 @@
 class ImageMoo
 {
 	// image vars
-	private $main_image="";
+	private $main_image = null;
  	private $watermark_image;
 	private $temp_image;
 	private $jpeg_quality=75;
@@ -90,12 +90,9 @@ class ImageMoo
 	public $width=0;
 	public $height=0;
 
-	function Image_moo()
-	//----------------------------------------------------------------------------------------------------------
-	// create stuff here as needed
-	//----------------------------------------------------------------------------------------------------------
+	public static function is_gd_image($image): bool
 	{
-		log_message('debug', "Image Moo Class Initialized");
+		return $image instanceof \GdImage;
 	}
 
 	private function _clear_errors()
@@ -135,16 +132,13 @@ class ImageMoo
 	{
 		if ( ! extension_loaded('gd'))
 		{
-			if ( ! dl('gd.so'))
-			{
 				$this->set_error('GD library does not appear to be loaded');
 				return FALSE;
-			}
 		}
 		if (function_exists('gd_info'))
 		{
 			$gdarray = @gd_info();
-			$versiontxt = ereg_replace('[[:alpha:][:space:]()]+', '', $gdarray['GD Version']);
+			$versiontxt = preg_replace('/[[:alpha:][:space:]()]+/', '', $gdarray['GD Version']);
 			$versionparts=explode('.',$versiontxt);
 			if ($versionparts[0]=="2")
 			{
@@ -168,7 +162,7 @@ class ImageMoo
 	// checks that we have an image loaded
 	//----------------------------------------------------------------------------------------------------------
 	{
-		if (!is_resource($this->main_image))
+		if (!self::is_gd_image($this->main_image))
 		{
 			$this->set_error("No main image loaded!");
 			return FALSE;
@@ -356,10 +350,10 @@ class ImageMoo
 	// Load an image, public function
 	//----------------------------------------------------------------------------------------------------------
 	{
-		if(is_resource($this->watermark_image)) imagedestroy($this->watermark_image);
+		$this->watermark_image = null;
 		$this->watermark_image = $this->_load_image($filename);
 
-		if(is_resource($this->watermark_image))
+		if(self::is_gd_image($this->watermark_image))
 		{
 			$this->watermark_method = 1;
 			if(($transparent_x <> NULL) AND ($transparent_y <> NULL))
@@ -411,13 +405,13 @@ class ImageMoo
 	// If temp image is empty, e.g. not resized or done anything then just copy main image
 	//----------------------------------------------------------------------------------------------------------
 	{
-		if (!is_resource($this->temp_image))
+		if (!self::is_gd_image($this->temp_image))
 		{
 			// create a temp based on new dimensions
 			$this->temp_image = imagecreatetruecolor($this->width, $this->height);
 
 			// check it
-			if(!is_resource($this->temp_image))
+			if(!self::is_gd_image($this->temp_image))
 			{
 				$this->set_error('Unable to create temp image sized '.$this->width.' x '.$this->height);
 				return FALSE;
@@ -433,9 +427,9 @@ class ImageMoo
 	// clear everything!
 	//----------------------------------------------------------------------------------------------------------
 	{
-		if(is_resource($this->main_image)) imagedestroy($this->main_image);
-		if(is_resource($this->watermark_image)) imagedestroy($this->watermark_image);
-		if(is_resource($this->temp_image)) imagedestroy($this->temp_image);
+		$this->main_image = null;
+		$this->watermark_image = null;
+		$this->temp_image = null;
 		return $this;
 	}
 
@@ -444,7 +438,7 @@ class ImageMoo
 	// you may want to revert back to teh original image to work on, e.g. watermark, this clears temp
 	//----------------------------------------------------------------------------------------------------------
 	{
-		if(is_resource($this->temp_image)) imagedestroy($this->temp_image);
+		$this->temp_image = null;
 		return $this;
 	}
 
@@ -463,7 +457,7 @@ class ImageMoo
 		$this->temp_image = imagecreatetruecolor($mw,$mh);
 
 		// check it
-		if(!is_resource($this->temp_image))
+		if(!self::is_gd_image($this->temp_image))
 		{
 			$this->set_error('Unable to create temp image sized '.$mw.' x '.$mh);
 			return $this;
@@ -496,7 +490,7 @@ class ImageMoo
 		}
 
 		// copy section
-		imagecopyresampled($this->temp_image, $this->main_image, 0, 0, $sx, $sy, $mw, $mh, $sx2, $sy2);
+		imagecopyresampled($this->temp_image, $this->main_image, 0, 0, (int) round($sx), (int) round($sy), (int) $mw, (int) $mh, (int) round($sx2), (int) round($sy2));
 		return $this;
 	}
 
@@ -540,10 +534,12 @@ class ImageMoo
 			$px = 0;
 			$py = 0;
 		}
+		$tx = max(1, (int) round($tx));
+		$ty = max(1, (int) round($ty));
 		$this->temp_image = imagecreatetruecolor($tx,$ty);
 
 		// check it
-		if(!is_resource($this->temp_image))
+		if(!self::is_gd_image($this->temp_image))
 		{
 			$this->set_error('Unable to create temp image sized '.$tx.' x '.$ty);
 			return $this;
@@ -558,7 +554,7 @@ class ImageMoo
 		}
 
 		// copy resized
-		imagecopyresampled($this->temp_image, $this->main_image, $px, $py, 0, 0, $tnw, $tnh, $this->width, $this->height);
+		imagecopyresampled($this->temp_image, $this->main_image, (int) round($px), (int) round($py), 0, 0, (int) round($tnw), (int) round($tnh), $this->width, $this->height);
 		return $this;
 	}
 
@@ -577,7 +573,7 @@ class ImageMoo
 		$this->temp_image = imagecreatetruecolor($mw, $mh);
 
 		// check it
-		if(!is_resource($this->temp_image))
+		if(!self::is_gd_image($this->temp_image))
 		{
 			$this->set_error('Unable to create temp image sized '.$mh.' x '.$mw);
 			return $this;
@@ -609,7 +605,7 @@ class ImageMoo
 		$this->temp_image = imagecreatetruecolor($x2-$x1, $y2-$y1);
 
 		// check it
-		if(!is_resource($this->temp_image))
+		if(!self::is_gd_image($this->temp_image))
 		{
 			$this->set_error('Unable to create temp image sized '.$x2-$x1.' x '.$y2-$y1);
 			return $this;
@@ -707,7 +703,7 @@ class ImageMoo
 		$bl = $bbox[1];
 
 		// use this to create watermark image
-		if(is_resource($this->watermark_image)) imagedestroy($this->watermark_image);
+		$this->watermark_image = null;
 		$this->watermark_image = imagecreatetruecolor($bw, $bh);
 
 		// set colours
@@ -725,7 +721,7 @@ class ImageMoo
 		// write text to watermark
 		imagefttext($this->watermark_image, $size, $angle, 0, $bh-$bl, $font_col, $fontfile, $text);
 
-		if ($remove) imagedestroy($this->main_image);
+		if ($remove) $this->main_image = null;
 		return $this;
 	}
 
@@ -744,7 +740,7 @@ class ImageMoo
 		if (!$this->_check_image()) return $this;
 
 		// validate we have a watermark
-		if(!is_resource($this->watermark_image))
+		if(!self::is_gd_image($this->watermark_image))
 		{
 			$this->set_error("Can't watermark image, no watermark loaded/created");
 			return $this;
@@ -947,7 +943,6 @@ class ImageMoo
 		imagecopymerge($this->temp_image, $border_image, 0, 0, 0, 0, $temp_w, $temp_h, $opacity);
 
 		// clean up
-		imagedestroy($border_image);
 
 		// return object
 		return $this;
@@ -972,7 +967,7 @@ class ImageMoo
 		$bu_image = imagecreatetruecolor($sx, $sy);
 
 		// check it
-		if(!is_resource($bu_image))
+		if(!self::is_gd_image($bu_image))
 		{
 			$this->set_error('Unable to create shadow temp image sized '.$this->width.' x '.$this->height);
 			return FALSE;
@@ -980,8 +975,6 @@ class ImageMoo
 
 		// copy the current image to memory
 		imagecopy($bu_image, $this->temp_image, 0, 0, 0, 0, $sx, $sy);
-
-		imagedestroy($this->temp_image);
 		$this->temp_image = imagecreatetruecolor($sx+$size, $sy+$size);
 
 		// fill background colour
@@ -1058,7 +1051,6 @@ class ImageMoo
 		imagecopy($this->temp_image, $bu_image, $pic_x, $pic_y, 0, 0, $sx, $sy);
 
 		// clean up and desstroy temp image
-		imagedestroy($bu_image);
 
 		//return object
 		return $this;

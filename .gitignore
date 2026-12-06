@@ -7,3 +7,4 @@ index.php
 license.txt
 vendor/
 app/
+composer.lock
