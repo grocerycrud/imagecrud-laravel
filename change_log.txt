@@ -1,3 +1,9 @@
+v.1.0.0
+	Laravel 12 / 13 and PHP 8.2+ support (PHP 8.5 tested).
+	Security fixes: CSRF-protected POST operations, escaped output, content-based upload checks, scoped changes, removed old upload handler.
+	Uploads are re-encoded (EXIF metadata removed) and limited in size and pixels.
+	Service provider with publishable config, assets and views.
+	Standalone package only: examples and development files removed.
 v.0.6
 	Doesn't work in internet explorer browser.
 	Allow only images to upload
